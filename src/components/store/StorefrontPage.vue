@@ -10,6 +10,7 @@ import {
 import { metaTrackingSnapshot, productParams, trackMeta } from "@/services/metaPixel";
 import { landingBySlug, landings } from "@/config/landings";
 import PayphoneBox from "./PayphoneBox.vue";
+import PaidOrderBanner from "./PaidOrderBanner.vue";
 
 /**
  * `slug`: el componente se renderiza como página de compra (/producto/:slug).
@@ -1081,6 +1082,7 @@ watch(showFullCatalog, async (val) => {
               @submit.prevent="confirmDeliveryDetails"
               @invalid.capture="explainInvalidField"
             >
+              <PaidOrderBanner :order-number="orderNumber" :payment-id="deliveryPaymentId" />
               <fieldset class="checkout-block">
                 <legend><b>1</b> ¿Quién lo recibe y dónde?</legend>
                 <label class="full"
