@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
   storeApi,
@@ -9,6 +9,7 @@ import {
 } from "@/services/storeApi";
 import { metaTrackingSnapshot, productParams, trackMeta } from "@/services/metaPixel";
 import { landingBySlug, landings } from "@/config/landings";
+import PayphoneBox from "./PayphoneBox.vue";
 
 /**
  * `slug`: el componente se renderiza como página de compra (/producto/:slug).
@@ -463,8 +464,6 @@ async function beginPayment() {
       value: total.value,
       currency: "USD",
     }, { eventId: `${data.orderNumber}-payment` });
-    await nextTick();
-    await renderPayphone();
   } catch (error: any) {
     errorMessage.value =
       error.message || "No pudimos preparar tu pago. Inténtalo nuevamente.";
@@ -518,71 +517,6 @@ function explainInvalidField(event: Event) {
   if (field.form?.querySelector("input:invalid, select:invalid, textarea:invalid") !== field) return;
   const label = field.closest("label")?.firstChild?.textContent?.trim();
   errorMessage.value = label ? `Revisa el campo "${label}" para continuar.` : "Completa los datos marcados para continuar.";
-}
-
-function loadPayphoneStyles() {
-  return new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector<HTMLLinkElement>("link[data-payphone-styles]");
-    if (existing?.sheet) return resolve();
-    if (existing) {
-      existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("No se pudieron cargar los estilos de Payphone")), { once: true });
-      return;
-    }
-    const stylesheet = document.createElement("link");
-    stylesheet.rel = "stylesheet";
-    stylesheet.href = "https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.css";
-    stylesheet.dataset.payphoneStyles = "true";
-    stylesheet.onload = () => resolve();
-    stylesheet.onerror = () => reject(new Error("No se pudieron cargar los estilos de Payphone"));
-    document.head.appendChild(stylesheet);
-  });
-}
-
-function loadPayphoneScript() {
-  if ((window as any).PPaymentButtonBox) return Promise.resolve();
-  return new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector("script[data-payphone]");
-    if (existing) {
-      existing.addEventListener("load", () => resolve(), { once: true });
-      return;
-    }
-    const script = document.createElement("script");
-    script.type = "module";
-    script.src =
-      "https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.js";
-    script.dataset.payphone = "true";
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("No se pudo cargar Payphone"));
-    document.head.appendChild(script);
-  });
-}
-
-async function renderPayphone() {
-  try {
-    await Promise.all([loadPayphoneStyles(), loadPayphoneScript()]);
-    const target = document.getElementById("payphone-button");
-    if (!target || !payment.value.token || !payment.value.storeId)
-      throw new Error("Payphone no está configurado");
-    target.innerHTML = "";
-    new (window as any).PPaymentButtonBox({
-      token: payment.value.token,
-      storeId: payment.value.storeId,
-      clientTransactionId: orderNumber.value,
-      responseUrl: `${window.location.origin}/pay-response`,
-      amount: Math.round(total.value * 100),
-      amountWithoutTax: Math.round(total.value * 100),
-      currency: "USD",
-      reference: `Flores Bruval ${orderNumber.value}`,
-      lang: "es",
-      defaultMethod: "card",
-      timeZone: -5,
-      phoneNumber: checkout.value.phone,
-      email: checkout.value.email,
-    }).render("payphone-button");
-  } catch (error: any) {
-    errorMessage.value = error.message || "No pudimos cargar el pago seguro.";
-  }
 }
 
 let observer: IntersectionObserver | null = null;
@@ -1124,10 +1058,14 @@ watch(showFullCatalog, async (val) => {
               <p class="checkout-secure-note full">Pago seguro por PayPhone. Después del pago eliges quién lo recibe, cuándo y el mensaje de la tarjeta.</p>
             </form>
             <div v-else-if="checkoutStep === 'payment'" class="payment-step">
-              <div id="payphone-button" class="payphone-loading">
-                <span></span>
-                <p>Cargando pago seguro...</p>
-              </div>
+              <PayphoneBox
+                :token="payment.token"
+                :store-id="payment.storeId"
+                :order-number="orderNumber"
+                :total="total"
+                :phone="checkout.phone"
+                :email="checkout.email"
+              />
               <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
               <button
                 type="button"
@@ -2572,41 +2510,6 @@ textarea {
 .payment-step {
   flex-direction: column;
   gap: 20px;
-}
-#payphone-button {
-  width: 100%;
-  min-width: 0;
-  min-height: 280px;
-  box-sizing: border-box;
-  flex: none;
-  overflow: visible;
-}
-#payphone-button :deep(iframe) {
-  display: block;
-  width: 100% !important;
-  max-width: 100% !important;
-}
-.payphone-loading {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 110px;
-  padding: 20px;
-  border: 1px solid #e1d4ce;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: #706663;
-  font-size: 12px;
-}
-.payphone-loading span {
-  width: 23px;
-  height: 23px;
-  border: 2px solid #dbc3b8;
-  border-top-color: #9a4f58;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
 }
 @keyframes spin {
   to {
