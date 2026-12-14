@@ -66,7 +66,7 @@ class StoreApi extends APIBase {
   }
 
   product(slug: string, offerId: string) {
-    return this.get<{ product: Product; related: Product[]; offer: OfferState }>(`products/${encodeURIComponent(slug)}?offerId=${encodeURIComponent(offerId)}`)
+    return this.get<{ product: Product; giftOrder?: string[]; related: Product[]; offer: OfferState }>(`products/${encodeURIComponent(slug)}?offerId=${encodeURIComponent(offerId)}`)
   }
 
   trackMetaEvent(payload: MetaEventPayload) {

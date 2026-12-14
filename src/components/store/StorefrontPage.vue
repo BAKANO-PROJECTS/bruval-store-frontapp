@@ -212,12 +212,23 @@ function clearProductSeo() {
   setMetaTag('meta[property="og:type"]', "content", "website");
 }
 
+const orderedGifts = ref([...landings]);
+
 async function loadGifts() {
   const results = await Promise.allSettled(landings.map((page) => storeApi.product(page.productSlug, offerId)));
   landings.forEach((page, index) => {
     const result = results[index];
     if (result?.status === "fulfilled") giftProducts.value[page.slug] = result.value.data.product;
   });
+  const first = results.find(result => result.status === "fulfilled");
+  const order = first?.status === "fulfilled" ? first.value.data.giftOrder || [] : [];
+  const rank = (slug: string) => {
+    const product = giftProducts.value[slug];
+    if (!product) return order.length + 1;
+    const position = order.indexOf(product.sku.toUpperCase());
+    return position < 0 ? order.length : position;
+  };
+  orderedGifts.value = [...landings].sort((a, b) => rank(a.slug) - rank(b.slug));
 }
 
 async function loadProduct(slug: string) {
@@ -686,7 +697,7 @@ watch(showFullCatalog, async (val) => {
         </p>
       </div>
       <div class="gift-grid">
-        <article v-for="(page, index) in landings" :key="page.slug" v-reveal="index * 120" class="gift-card">
+        <article v-for="(page, index) in orderedGifts" :key="page.slug" v-reveal="index * 120" class="gift-card">
           <RouterLink
             class="gift-image image-loading"
             :class="{ 'image-ready': loadedImages.has(page.images[0]?.src || '') }"
